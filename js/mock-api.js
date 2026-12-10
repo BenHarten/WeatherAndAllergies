@@ -91,8 +91,8 @@ if(MOCK_MODE) {
       );
     }
 
-    // Intercept DWD Pollen API
-    if(url === '/api/dwd-pollen') {
+    // Intercept DWD pollen data (static file committed by GitHub Actions)
+    if(typeof url === 'string' && url.endsWith('data/dwd-pollen.json')) {
       const scenario = getCurrentMockScenario();
       return Promise.resolve(
         new Response(JSON.stringify(scenario.dwd), { status: 200 })

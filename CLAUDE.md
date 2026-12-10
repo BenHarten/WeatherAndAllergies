@@ -5,17 +5,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Local Development
 
 ```bash
-python3 -m http.server 8000   # or: python3 server.py (same result, see "Legacy" below)
+python3 -m http.server 8000
 # → http://localhost:8000
 ```
 
 Everything is static: DWD pollen data is read from `data/dwd-pollen.json` in the repo. Locally that file is only as fresh as your last `git pull` (a bot commits updates to `main` twice a day).
 
-**Mock mode** (mocked Open-Meteo/Geoapify responses):
+**Mock mode** (mocked Open-Meteo, Geoapify and DWD responses from `js/mock-data.js`):
 - URL param: `http://localhost:8000/?mock=true`
 - Console: `localStorage.setItem('useMockAPI', 'true')` then reload
 - Switch scenario in console: `debugApp.switchScenario('spring_high_pollen')`
-- Note: `mock-api.js` still intercepts the old `/api/dwd-pollen` URL, so in mock mode DWD data comes from the real `data/dwd-pollen.json`, not the scenario.
 
 No test suite; verify changes in the browser (headless Chrome works well for scripted checks).
 
@@ -90,7 +89,3 @@ Below 600px (`css/style.css`): compact location header, favorites as one horizon
 - **Frontend**: GitHub Pages, served from the root of `main`. Pushing to `main` deploys (build takes ~1 min).
 - **DWD data**: `data/dwd-pollen.json` is committed by `.github/workflows/fetch-dwd-pollen.yml` (06:00 and 17:00 UTC, or manual dispatch). DWD's endpoint `https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json` sends no CORS headers, so the browser can't fetch it directly; the static copy is served same-origin.
 - Because of these bot commits, local `main` falls behind quickly: `git pull --rebase` before pushing.
-
-### Legacy (unused)
-
-From the former Railway proxy setup, no longer used by the app: the `/api/dwd-pollen` proxy route in `server.py`, `Procfile`, `runtime.txt`, `RAILWAY_DEPLOYMENT.md`.
