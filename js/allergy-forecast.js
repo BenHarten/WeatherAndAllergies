@@ -42,24 +42,29 @@ async function fetchAndStoreAllergyData(lat, lon) {
     ]);
     
     const dwdForecast = dwdResult.status === 'fulfilled' && dwdResult.value?.length > 0 ? dwdResult.value : null;
-    const openMeteoData = openMeteoResult.status === 'fulfilled' && openMeteoResult.value ? openMeteoResult.value : null;
-    
-    // Store both sources
-    allergyForecastState.hourlyData = {
-      dwd: dwdForecast,
-      openMeteo: openMeteoData
-    };
+    const openMeteoRaw = openMeteoResult.status === 'fulfilled' && openMeteoResult.value ? openMeteoResult.value : null;
+    const openMeteoDays = getOpenMeteoPollenDays(openMeteoRaw);
+    // Open-Meteo returns all-null values outside its coverage – treat as no data
+    const openMeteoData = openMeteoDays.size > 0 ? openMeteoRaw : null;
+
     allergyForecastState.lat = lat;
     allergyForecastState.lon = lon;
-    
-    // Determine max days based on available sources
-    if (openMeteoData) {
-      allergyForecastState.maxDays = 16;  // Open-Meteo provides up to 16 days
-      allergyForecastState.currentDays = 7;
-    } else if (dwdForecast) {
-      allergyForecastState.maxDays = 3;   // DWD only provides 3 days
-      allergyForecastState.currentDays = 3;
+
+    if (!dwdForecast && !openMeteoData) {
+      allergyForecastState.hourlyData = null;
+      return null;
     }
+
+    allergyForecastState.hourlyData = {
+      dwd: dwdForecast,
+      openMeteo: openMeteoData,
+      openMeteoDays
+    };
+
+    // Only offer as many days as the sources actually have data for
+    // (DWD: 3 days, Open-Meteo: usually 3–4 days)
+    allergyForecastState.maxDays = Math.max(dwdForecast?.length || 0, openMeteoDays.size);
+    allergyForecastState.currentDays = Math.min(7, allergyForecastState.maxDays);
     
     console.log('Fetched dual source data - DWD:', !!dwdForecast, 'Open-Meteo:', !!openMeteoData);
     return allergyForecastState.hourlyData;
@@ -89,7 +94,7 @@ function aggregateDailyPollen(hourlyData, days) {
       
       // Get Open-Meteo data for this day
       let openMeteoDayData = null;
-      if (openMeteoData?.hourly?.time) {
+      if (openMeteoData?.hourly?.time && hourlyData.openMeteoDays?.has(dateStr)) {
         const values = extractOpenMeteoMaxValuesForDay(openMeteoData, dateStr);
         const maxVal = Math.max(...Object.values(values)) || 0;
         const domTypes = getTopPollenTypes(values, POLLEN_NAMES, 3, 0);
@@ -174,7 +179,11 @@ function buildDayPollenValues(dwdAllPollen, openMeteoValues) {
 async function renderAllergyForecastDays() {
   try {
     if(!allergyForecastState.hourlyData) {
-      el('forecastGrid').innerHTML = '<p class="muted" style="padding:20px;text-align:center">Pollenvorhersage nicht verfügbar</p>';
+      el('forecastGrid').innerHTML = `
+        <p class="muted" style="grid-column:1/-1;padding:20px;text-align:center">
+          Für diesen Standort ist keine Pollenvorhersage verfügbar.<br>Pollendaten gibt es nur für Europa.
+        </p>`;
+      el('forecastFooter').style.display = 'none';
       return;
     }
 
@@ -230,9 +239,7 @@ async function renderAllergyForecastDays() {
 
     if(allergyForecastState.currentDays >= allergyForecastState.maxDays) {
       el('forecastLoadMore').disabled = true;
-      el('forecastLoadMore').textContent = allergyForecastState.maxDays <= 3
-        ? 'DWD: Maximal 3 Tage verfügbar'
-        : 'Maximale Tage erreicht (16)';
+      el('forecastLoadMore').textContent = `Pollenvorhersage nur für ${allergyForecastState.maxDays} Tage verfügbar`;
     } else {
       el('forecastLoadMore').disabled = false;
       el('forecastLoadMore').textContent = `Weitere Tage laden (+${Math.min(7, allergyForecastState.maxDays - allergyForecastState.currentDays)})`;

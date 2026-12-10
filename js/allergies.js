@@ -9,7 +9,7 @@ async function fetchAndParsePollen(lat, lon) {
   const openMeteoData = openMeteoResult.status === 'fulfilled' && openMeteoResult.value?.level ? openMeteoResult.value : null;
 
   if (!dwdData && !openMeteoData) {
-    return { level: null, types: ['Keine Daten verfügbar'], sources: { dwd: null, openMeteo: null }, combinedValues: {} };
+    return { level: null, noData: true, types: ['Keine Daten verfügbar'], sources: { dwd: null, openMeteo: null }, combinedValues: {} };
   }
 
   let combinedLevel = 'keine';
@@ -65,6 +65,8 @@ async function fetchOpenMeteoPollen(lat, lon) {
   try {
     const data = await getCachedFetch(url);
     if(!data.hourly) return {level: null, types: ['Keine Daten verfügbar'], values: {}};
+    // All-null values mean the location is outside Open-Meteo's pollen coverage
+    if(!getOpenMeteoPollenDays(data).has(getDateString(0))) return null;
 
     // Get today's date range
     const now = new Date();
@@ -102,6 +104,15 @@ async function fetchOpenMeteoPollen(lat, lon) {
 }
 
 function renderAllergy(pollen) {
+  if (pollen.noData) {
+    el('allergyContent').innerHTML = `
+      <div class="pollen-unavailable">
+        Für diesen Standort sind keine Pollendaten verfügbar.
+        <span class="muted">Pollendaten gibt es nur für Europa.</span>
+      </div>`;
+    return;
+  }
+
   const meds = getMedicationRecommendation(pollen.level);
 
   // Sort active types by value descending

@@ -50,6 +50,35 @@ function dwdLevelToNumber(level) {
   return 0;
 }
 
+// Simplified outline of Germany as [lon, lat] points (accuracy roughly 10–20 km).
+// DWD only publishes pollen data for Germany, so locations outside must not be
+// mapped to the "nearest" German region.
+const GERMANY_OUTLINE = [
+  [7.0, 53.7], [8.6, 53.9], [8.9, 54.0], [8.4, 54.3], [8.2, 55.06], [9.45, 54.84],
+  [10.0, 54.6], [11.0, 54.5], [11.3, 54.45], [12.3, 54.5], [13.3, 54.7], [14.2, 54.0],
+  [14.25, 53.9], [14.4, 53.3], [14.1, 52.85], [14.6, 52.6], [14.7, 52.1], [15.04, 51.27],
+  [15.05, 51.0], [14.82, 50.87], [14.3, 51.05], [13.4, 50.65], [12.95, 50.4], [12.1, 50.3],
+  [12.5, 49.98], [12.4, 49.7], [13.0, 49.3], [13.8, 48.78], [13.45, 48.56], [13.0, 48.25],
+  [12.9, 47.95], [13.0, 47.85], [13.1, 47.5], [12.8, 47.6], [12.2, 47.6], [11.4, 47.4],
+  [10.45, 47.3], [9.6, 47.5], [8.6, 47.6], [7.6, 47.55], [7.5, 47.7], [7.8, 48.5],
+  [8.2, 48.97], [7.0, 49.1], [6.4, 49.45], [6.5, 49.8], [6.1, 50.15], [6.4, 50.35],
+  [6.0, 50.75], [6.1, 51.0], [5.9, 51.05], [6.2, 51.4], [5.95, 51.8], [6.8, 51.95],
+  [7.05, 52.25], [6.7, 52.5], [7.05, 52.65], [7.2, 53.2]
+];
+
+// Ray-casting point-in-polygon test
+function isInGermany(lat, lon) {
+  let inside = false;
+  for (let i = 0, j = GERMANY_OUTLINE.length - 1; i < GERMANY_OUTLINE.length; j = i++) {
+    const [xi, yi] = GERMANY_OUTLINE[i];
+    const [xj, yj] = GERMANY_OUTLINE[j];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 // Find the closest DWD region to given coordinates using Euclidean distance
 function findDWDRegion(lat, lon, data) {
   let bestRegion = null;
@@ -74,6 +103,8 @@ function findDWDRegion(lat, lon, data) {
 
 // Fetch DWD pollen data
 async function fetchDWDPollen(lat, lon) {
+  if (!isInGermany(lat, lon)) return null; // DWD covers Germany only
+
   const url = './data/dwd-pollen.json';
 
   try {

@@ -50,7 +50,7 @@ function formatDayShort(date) {
 function getDateString(daysOffset = 0) {
   const date = new Date();
   date.setDate(date.getDate() + daysOffset);
-  return date.toISOString().split('T')[0];
+  return date.toLocaleDateString('sv-SE'); // local YYYY-MM-DD (toISOString would give the UTC date)
 }
 
 /**
@@ -64,12 +64,9 @@ function extractOpenMeteoMaxValuesForDay(hourlyData, dateStr) {
   
   if (!hourlyData?.hourly?.time) return values;
   
-  const startOfDay = new Date(dateStr + 'T00:00:00Z');
-  const endOfDay = new Date(dateStr + 'T23:59:59Z');
-  
   hourlyData.hourly.time.forEach((timeStr, i) => {
-    const time = new Date(timeStr);
-    if (time >= startOfDay && time <= endOfDay) {
+    // Times are local (Europe/Berlin) strings like "2026-12-10T14:00" – match on the date part
+    if (timeStr.startsWith(dateStr)) {
       if (hourlyData.hourly.alder_pollen?.[i]) values.alder = Math.max(values.alder, hourlyData.hourly.alder_pollen[i]);
       if (hourlyData.hourly.birch_pollen?.[i]) values.birch = Math.max(values.birch, hourlyData.hourly.birch_pollen[i]);
       if (hourlyData.hourly.grass_pollen?.[i]) values.grass = Math.max(values.grass, hourlyData.hourly.grass_pollen[i]);
@@ -80,6 +77,25 @@ function extractOpenMeteoMaxValuesForDay(hourlyData, dateStr) {
   });
   
   return values;
+}
+
+const OPEN_METEO_POLLEN_KEYS = ['alder_pollen', 'birch_pollen', 'grass_pollen', 'mugwort_pollen', 'ragweed_pollen', 'olive_pollen'];
+
+/**
+ * Dates (YYYY-MM-DD) for which Open-Meteo returned at least one actual pollen value.
+ * Open-Meteo pollen only covers Europe and only a few days ahead; outside that it
+ * returns null for every hour – which means "no data", not "no pollen".
+ * @param {object} hourlyData - Open-Meteo response
+ * @returns {Set<string>}
+ */
+function getOpenMeteoPollenDays(hourlyData) {
+  const days = new Set();
+  const h = hourlyData?.hourly;
+  if (!h?.time) return days;
+  h.time.forEach((timeStr, i) => {
+    if (OPEN_METEO_POLLEN_KEYS.some(k => h[k]?.[i] != null)) days.add(timeStr.slice(0, 10));
+  });
+  return days;
 }
 
 /**

@@ -149,3 +149,7 @@ button:disabled{opacity:0.5;cursor:not-allowed}
 .skeleton-bar-row{display:flex;align-items:center;gap:8px}
 .skeleton-bar-name{width:46px;height:10px;flex-shrink:0;border-radius:4px}
 .skeleton-bar-track{flex:1;height:7px;border-radius:99px}
+
+/* ============ POLLEN: NO DATA ============ */
+.pollen-unavailable{font-size:14px;color:var(--text);line-height:1.5}
+.pollen-unavailable .muted{display:block;font-size:13px}
