@@ -93,6 +93,8 @@ async function loadMoreForecastDays() {
 async function renderForecastDays(lat, lon, days) {
   try {
     const data = await getCachedFetch(APIS.openMeteoForecast(lat, lon, days));
+    // Keep hourly data in sync with the days shown, so every day can open its hourly view
+    forecastState.data = data;
     const html = data.daily.time.map((date, i) => {
       const code = data.daily.weather_code[i];
       const {icon, description: desc} = getWeatherInfo(code);
@@ -171,20 +173,17 @@ async function showHourlyForecast(dateStr) {
   el('forecastTitle').textContent = `${dayName}, ${dayDate}`;
   el('forecastFooter').style.display = 'none';
   
-  // Find hourly data for this date
-  const startOfDay = new Date(dateStr + 'T00:00:00Z');
-  const endOfDay = new Date(dateStr + 'T23:59:59Z');
   const now = new Date();
   const currentHour = now.getHours();
-  const isToday = dateStr === now.toISOString().split('T')[0];
+  const isToday = dateStr === now.toLocaleDateString('sv-SE'); // local YYYY-MM-DD
   
   const hourlyHtml = data.hourly.time.map((time, i) => {
-    const hourDate = new Date(time);
+    // Times are local (Europe/Berlin) strings like "2026-12-10T14:00" – match on the date part
+    if(!time.startsWith(dateStr)) return null;
+    // Skip hours the API has no values for yet
+    if(data.hourly.temperature_2m[i] == null) return null;
     
-    // Only include hours for this day
-    if(hourDate < startOfDay || hourDate > endOfDay) return null;
-    
-    const hour = hourDate.getHours();
+    const hour = parseInt(time.slice(11, 13), 10);
     const code = data.hourly.weather_code[i];
     const {icon, description: desc} = getWeatherInfo(code);
     const temp = Math.round(data.hourly.temperature_2m[i]);
@@ -207,7 +206,10 @@ async function showHourlyForecast(dateStr) {
     `;
   }).filter(h => h !== null).join('');
   
-  el('forecastGrid').innerHTML = hourlyHtml;
+  el('forecastGrid').innerHTML = hourlyHtml || `
+    <p class="muted" style="grid-column:1/-1;padding:20px;text-align:center">
+      Für diesen Tag ist noch keine stündliche Vorhersage verfügbar.
+    </p>`;
   
   // Scroll to current hour if viewing today's forecast
   if(isToday) {
