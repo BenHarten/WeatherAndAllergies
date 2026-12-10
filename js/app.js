@@ -13,6 +13,7 @@ async function loadForLocation(lat, lon, label) {
   state.currentLocationName = label;
   
   el('locationTitle').textContent = label;
+  renderFavorites();
   el('weatherContent').innerHTML = `
     <div class="skeleton-weather">
       <div class="skeleton skeleton-circle"></div>
@@ -137,6 +138,7 @@ async function useGeolocation() {
 // ============ EVENT LISTENERS ============
 el('searchBtn').addEventListener('click', onSearch);
 el('geoBtn').addEventListener('click', useGeolocation);
+el('favBtn').addEventListener('click', () => toggleFavorite(state.currentForecastLat, state.currentForecastLon, state.currentLocationName));
 el('weatherCard').addEventListener('click', () => showForecast(state.currentForecastLat, state.currentForecastLon));
 el('allergyCard').addEventListener('click', () => showAllergyForecast(state.currentForecastLat, state.currentForecastLon));
 el('forecastClose').addEventListener('click', closeForecast);
@@ -207,6 +209,7 @@ if(navigator.geolocation && cachedLoc) {
         // Location same, but name might be different
         state.currentLocationName = locationName;
         el('locationTitle').textContent = locationName;
+        renderFavorites();
       }
     }
     // Silently fail - cached location is still valid

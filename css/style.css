@@ -150,6 +150,42 @@ button:disabled{opacity:0.5;cursor:not-allowed}
 .skeleton-bar-name{width:46px;height:10px;flex-shrink:0;border-radius:4px}
 .skeleton-bar-track{flex:1;height:7px;border-radius:99px}
 
+/* ============ FAVORITES ============ */
+/* width:auto overrides the full-width mobile button rule below */
+.fav-btn{background:0;border:0;color:var(--accent);font-size:20px;line-height:1;padding:0 2px;cursor:pointer;align-self:center;width:auto;flex-shrink:0}
+.favorites-bar{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 16px}
+.favorites-bar:empty{display:none}
+.fav-chip{display:inline-flex;align-items:center;flex-shrink:0;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:999px;transition:background 0.2s,border-color 0.2s}
+.fav-chip.active{border-color:var(--accent);background:rgba(125,211,252,0.12)}
+.fav-chip button{width:auto;background:0;white-space:nowrap}
+.fav-chip-label{color:var(--text);padding:6px 4px 6px 12px;font-size:14px;font-weight:500;border-radius:999px 0 0 999px}
+.fav-chip-remove{color:var(--muted);padding:6px 10px 6px 4px;font-size:14px;border-radius:0 999px 999px 0}
+@media (hover:hover){
+  .fav-btn:hover{transform:scale(1.15)}
+  .fav-chip:hover{background:rgba(255,255,255,0.1)}
+  .fav-chip-remove:hover{color:var(--text)}
+}
+
+/* Mobile: compact location header + one swipeable row of favorites */
+@media (max-width:600px){
+  .location-display{flex-wrap:wrap;align-items:center;gap:2px 6px;margin:4px 0 12px}
+  .location-display #locationTitle{flex:0 1 auto;min-width:0;color:var(--text);font-size:17px;font-weight:500;
+    overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .location-sep{display:none}
+  .location-display .location-date{flex-basis:100%;font-size:13px}
+  /* 44px touch target without changing the visual size */
+  .fav-btn{min-width:44px;min-height:44px;margin:-10px -8px -10px -6px;font-size:22px}
+
+  .favorites-bar{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;
+    scrollbar-width:none;margin:-4px -12px 14px;padding:2px 12px;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 calc(100% - 12px),transparent);
+            mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 calc(100% - 12px),transparent)}
+  .favorites-bar::-webkit-scrollbar{display:none}
+  .fav-chip{scroll-snap-align:start}
+  .fav-chip-label{min-height:40px;padding:8px 2px 8px 14px;font-size:15px}
+  .fav-chip-remove{min-height:40px;min-width:36px;padding:8px 12px 8px 6px;font-size:16px}
+}
+
 /* ============ POLLEN: NO DATA ============ */
 .pollen-unavailable{font-size:14px;color:var(--text);line-height:1.5}
 .pollen-unavailable .muted{display:block;font-size:13px}
