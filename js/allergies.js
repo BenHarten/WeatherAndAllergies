@@ -65,32 +65,12 @@ async function fetchOpenMeteoPollen(lat, lon) {
   try {
     const data = await getCachedFetch(url);
     if(!data.hourly) return {level: null, types: ['Keine Daten verfügbar'], values: {}};
+    const today = getDateString(0);
     // All-null values mean the location is outside Open-Meteo's pollen coverage
-    if(!getOpenMeteoPollenDays(data).has(getDateString(0))) return null;
+    if(!getOpenMeteoPollenDays(data).has(today)) return null;
 
-    // Get today's date range
-    const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-    
-    // Find max pollen values for today
-    const values = { ...EMPTY_POLLEN_VALUES };
-    
-    // Iterate through hourly data to find today's max values
-    if(data.hourly && data.hourly.time) {
-      data.hourly.time.forEach((timeStr, i) => {
-        const time = new Date(timeStr);
-        if(time >= startOfDay && time <= endOfDay) {
-          // Update max pollen values for today
-          if(data.hourly.alder_pollen?.[i]) values.alder = Math.max(values.alder, data.hourly.alder_pollen[i]);
-          if(data.hourly.birch_pollen?.[i]) values.birch = Math.max(values.birch, data.hourly.birch_pollen[i]);
-          if(data.hourly.grass_pollen?.[i]) values.grass = Math.max(values.grass, data.hourly.grass_pollen[i]);
-          if(data.hourly.mugwort_pollen?.[i]) values.mugwort = Math.max(values.mugwort, data.hourly.mugwort_pollen[i]);
-          if(data.hourly.ragweed_pollen?.[i]) values.ragweed = Math.max(values.ragweed, data.hourly.ragweed_pollen[i]);
-          if(data.hourly.olive_pollen?.[i]) values.olive = Math.max(values.olive, data.hourly.olive_pollen[i]);
-        }
-      });
-    }
+    // Max pollen values for today (same day matching as the forecast view)
+    const values = extractOpenMeteoMaxValuesForDay(data, today);
     
     const domTypes = getTopPollenTypes(values, POLLEN_NAMES, 3, 0);
     const maxVal = Math.max(...Object.values(values)) || 0;

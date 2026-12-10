@@ -55,7 +55,7 @@ function dwdLevelToNumber(level) {
 // mapped to the "nearest" German region.
 const GERMANY_OUTLINE = [
   [7.0, 53.7], [8.6, 53.9], [8.9, 54.0], [8.4, 54.3], [8.2, 55.06], [9.45, 54.84],
-  [10.0, 54.6], [11.0, 54.5], [11.3, 54.45], [12.3, 54.5], [13.3, 54.7], [14.2, 54.0],
+  [10.0, 54.6], [11.0, 54.5], [11.3, 54.45], [12.3, 54.5], [13.3, 54.7], [13.7, 54.6], [14.2, 54.0],
   [14.25, 53.9], [14.4, 53.3], [14.1, 52.85], [14.6, 52.6], [14.7, 52.1], [15.04, 51.27],
   [15.05, 51.0], [14.82, 50.87], [14.3, 51.05], [13.4, 50.65], [12.95, 50.4], [12.1, 50.3],
   [12.5, 49.98], [12.4, 49.7], [13.0, 49.3], [13.8, 48.78], [13.45, 48.56], [13.0, 48.25],
@@ -63,11 +63,47 @@ const GERMANY_OUTLINE = [
   [10.45, 47.3], [9.6, 47.5], [8.6, 47.6], [7.6, 47.55], [7.5, 47.7], [7.8, 48.5],
   [8.2, 48.97], [7.0, 49.1], [6.4, 49.45], [6.5, 49.8], [6.1, 50.15], [6.4, 50.35],
   [6.0, 50.75], [6.1, 51.0], [5.9, 51.05], [6.2, 51.4], [5.95, 51.8], [6.8, 51.95],
-  [7.05, 52.25], [6.7, 52.5], [7.05, 52.65], [7.2, 53.2]
+  [7.05, 52.25], [6.7, 52.5], [7.05, 52.65], [7.2, 53.2], [6.6, 53.6]
 ];
 
-// Ray-casting point-in-polygon test
+// Places that count as Germany even outside the outline (offshore islands): [lat, lon, radius km]
+const GERMANY_EXTRA_AREAS = [
+  [54.18, 7.885, 6] // Helgoland
+];
+
+// Points this close to the outline also count – covers towns right on the border
+// (e.g. Kehl, Breisach) at the cost of including towns just across it, whose
+// pollen situation is practically the same.
+const GERMANY_BORDER_TOLERANCE_KM = 8;
+
+// Approximate distance in km between two points (equirectangular projection, fine at this scale)
+function approxDistanceKm(lat1, lon1, lat2, lon2) {
+  const x = (lon2 - lon1) * 111.32 * Math.cos((lat1 + lat2) / 2 * Math.PI / 180);
+  const y = (lat2 - lat1) * 110.57;
+  return Math.hypot(x, y);
+}
+
+// Distance in km from a point to the closest edge of the outline
+function distanceToGermanyOutlineKm(lat, lon) {
+  const kx = 111.32 * Math.cos(lat * Math.PI / 180), ky = 110.57;
+  let best = Infinity;
+  for (let i = 0, j = GERMANY_OUTLINE.length - 1; i < GERMANY_OUTLINE.length; j = i++) {
+    const ax = (GERMANY_OUTLINE[j][0] - lon) * kx, ay = (GERMANY_OUTLINE[j][1] - lat) * ky;
+    const bx = (GERMANY_OUTLINE[i][0] - lon) * kx, by = (GERMANY_OUTLINE[i][1] - lat) * ky;
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)));
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
 function isInGermany(lat, lon) {
+  if (GERMANY_EXTRA_AREAS.some(([aLat, aLon, r]) => approxDistanceKm(lat, lon, aLat, aLon) <= r)) return true;
+  return isInsideGermanyOutline(lat, lon) || distanceToGermanyOutlineKm(lat, lon) <= GERMANY_BORDER_TOLERANCE_KM;
+}
+
+// Ray-casting point-in-polygon test
+function isInsideGermanyOutline(lat, lon) {
   let inside = false;
   for (let i = 0, j = GERMANY_OUTLINE.length - 1; i < GERMANY_OUTLINE.length; j = i++) {
     const [xi, yi] = GERMANY_OUTLINE[i];
@@ -195,7 +231,7 @@ async function getDWDPollenForecast(lat, lon, days = 3) {
   const todaySorted = Object.entries(todayData).sort(([, a], [, b]) => b - a);
   const todayMax = todaySorted[0]?.[1] || 0;
   forecast.push({
-    date: today.toISOString().split('T')[0],
+    date: getDateString(0),
     level: getPollenLevelFromValue(todayMax),
     types: todaySorted.filter(([, v]) => v > 0).slice(0, 2).map(([k]) => DWD_POLLEN_NAMES[k]),
     maxVal: todayMax,
@@ -209,7 +245,7 @@ async function getDWDPollenForecast(lat, lon, days = 3) {
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
   forecast.push({
-    date: tomorrow.toISOString().split('T')[0],
+    date: getDateString(1),
     level: getPollenLevelFromValue(tomorrowMax),
     types: tomorrowSorted.filter(([, v]) => v > 0).slice(0, 2).map(([k]) => DWD_POLLEN_NAMES[k]),
     maxVal: tomorrowMax,
@@ -224,7 +260,7 @@ async function getDWDPollenForecast(lat, lon, days = 3) {
     const dat = new Date(today);
     dat.setDate(dat.getDate() + 2);
     forecast.push({
-      date: dat.toISOString().split('T')[0],
+      date: getDateString(2),
       level: getPollenLevelFromValue(datMax),
       types: datSorted.filter(([, v]) => v > 0).slice(0, 2).map(([k]) => DWD_POLLEN_NAMES[k]),
       maxVal: datMax,

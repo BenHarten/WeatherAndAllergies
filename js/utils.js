@@ -12,7 +12,7 @@ function showError(msg) {
 
 function updateDateDisplay() {
   const today = new Date();
-  const dateStr = today.toLocaleDateString('de-DE', {weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'});
+  const dateStr = today.toLocaleDateString('de-DE', {weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', timeZone: CONFIG.TIMEZONE});
   el('locationDate').textContent = dateStr;
 }
 
@@ -27,17 +27,18 @@ function renderCard(elementId, leftHTML, rightHTML, containerClass) {
   `;
 }
 
-// Date formatting helpers
+// Date formatting helpers. Inputs are date-only strings (YYYY-MM-DD), which JS parses
+// as UTC midnight – so format in UTC, otherwise browsers west of UTC show the previous day.
 function formatDayName(date) {
-  return new Date(date).toLocaleDateString('de-DE', {weekday: 'long'});
+  return new Date(date).toLocaleDateString('de-DE', {weekday: 'long', timeZone: 'UTC'});
 }
 
 function formatDayDate(date) {
-  return new Date(date).toLocaleDateString('de-DE', {month: 'long', day: 'numeric'});
+  return new Date(date).toLocaleDateString('de-DE', {month: 'long', day: 'numeric', timeZone: 'UTC'});
 }
 
 function formatDayShort(date) {
-  return new Date(date).toLocaleDateString('de-DE', {month: 'numeric', day: 'numeric'});
+  return new Date(date).toLocaleDateString('de-DE', {month: 'numeric', day: 'numeric', timeZone: 'UTC'});
 }
 
 // ============ HELPER FUNCTIONS FOR DATA PROCESSING ============
@@ -47,10 +48,18 @@ function formatDayShort(date) {
  * @param {number} daysOffset - Number of days to add (0 = today)
  * @returns {string} Date string in YYYY-MM-DD format
  */
+// Today's date (YYYY-MM-DD) plus an offset, in the API time zone (CONFIG.TIMEZONE).
+// Must match the API's time strings, not the browser's local date.
 function getDateString(daysOffset = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + daysOffset);
-  return date.toLocaleDateString('sv-SE'); // local YYYY-MM-DD (toISOString would give the UTC date)
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: CONFIG.TIMEZONE });
+  const date = new Date(today + 'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate() + daysOffset);
+  return date.toISOString().slice(0, 10);
+}
+
+// Current hour (0–23) in the API time zone
+function getCurrentHour() {
+  return Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: CONFIG.TIMEZONE }).format(new Date()));
 }
 
 /**

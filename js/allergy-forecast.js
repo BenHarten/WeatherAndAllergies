@@ -31,6 +31,8 @@ async function showAllergyForecast(lat, lon) {
 }
 
 async function fetchAndStoreAllergyData(lat, lon) {
+  // Clear first so a failure can't leave the previous location's data on screen
+  allergyForecastState.hourlyData = null;
   try {
     // Fetch both sources in parallel
     const [dwdResult, openMeteoResult] = await Promise.allSettled([
@@ -190,9 +192,8 @@ async function renderAllergyForecastDays() {
     const dailyData = aggregateDailyPollen(allergyForecastState.hourlyData, allergyForecastState.currentDays);
 
     const html = dailyData.map(day => {
-      const dateObj = new Date(day.date);
-      const dayName = dateObj.toLocaleDateString('de-DE', {weekday: 'long'});
-      const dayDate = dateObj.toLocaleDateString('de-DE', {month: 'numeric', day: 'numeric'});
+      const dayName = formatDayName(day.date);
+      const dayDate = formatDayShort(day.date);
 
       const pollenValues = buildDayPollenValues(day.sources?.dwd?.allPollen, day.sources?.openMeteo?.values);
       const active = Object.entries(pollenValues)

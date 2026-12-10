@@ -173,9 +173,8 @@ async function showHourlyForecast(dateStr) {
   el('forecastTitle').textContent = `${dayName}, ${dayDate}`;
   el('forecastFooter').style.display = 'none';
   
-  const now = new Date();
-  const currentHour = now.getHours();
-  const isToday = dateStr === now.toLocaleDateString('sv-SE'); // local YYYY-MM-DD
+  const currentHour = getCurrentHour();
+  const isToday = dateStr === getDateString(0);
   
   const hourlyHtml = data.hourly.time.map((time, i) => {
     // Times are local (Europe/Berlin) strings like "2026-12-10T14:00" – match on the date part

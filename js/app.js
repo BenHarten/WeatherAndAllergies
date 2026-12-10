@@ -7,7 +7,13 @@ const state = {
 };
 
 // ============ MAIN LOCATION LOADER ============
+let loadRequestId = 0;
+
 async function loadForLocation(lat, lon, label) {
+  // Quick switching (e.g. via favorites) must not let a slower, older response win
+  const requestId = ++loadRequestId;
+  const isCurrent = () => requestId === loadRequestId;
+
   state.currentForecastLat = lat;
   state.currentForecastLon = lon;
   state.currentLocationName = label;
@@ -39,23 +45,25 @@ async function loadForLocation(lat, lon, label) {
       getCachedFetch(APIS.openMeteoWeather(lat, lon)),
       fetchAndParsePollen(lat, lon)
     ]);
+    if(!isCurrent()) return;
     
     renderWeather(weather, label);
     renderAllergy(pollen);
   } catch(e) {
+    if(!isCurrent()) return;
     // Try loading them individually if parallel fails
     try {
       const weather = await getCachedFetch(APIS.openMeteoWeather(lat, lon));
-      renderWeather(weather, label);
+      if(isCurrent()) renderWeather(weather, label);
     } catch(e) {
-      showError('Wetterdaten konnten nicht geladen werden.');
+      if(isCurrent()) showError('Wetterdaten konnten nicht geladen werden.');
     }
 
     try {
       const pollen = await fetchAndParsePollen(lat, lon);
-      renderAllergy(pollen);
+      if(isCurrent()) renderAllergy(pollen);
     } catch(e) {
-      el('allergyContent').innerHTML = `<p class="muted">Polleninformationen nicht verfügbar.</p>`;
+      if(isCurrent()) el('allergyContent').innerHTML = `<p class="muted">Polleninformationen nicht verfügbar.</p>`;
     }
   }
 }
